@@ -15,7 +15,7 @@ dd { margin: 0; text-align: right }
 h1, h2 { font-weight: normal; margin: 0 }
 h1 { font-size: clamp(26px, 4vw, 36px) }
 h2 { font-size: 22px; margin-bottom: 12px }
-form, small, table, svg, figcaption { font: 14px Calibri, Arial, sans-serif }
+form, small, table, svg { font: 14px Calibri, Arial, sans-serif }
 select { font: inherit; margin-left: 4px; background: white; padding: 4px; border: 1px solid #bbb }
 p { font-size: 19px; margin: 24px 0 }
 table { width: 100%; border-collapse: collapse; text-align: right }
@@ -28,7 +28,10 @@ figure { margin: 0; flex: 1 1 350px; min-width: 0 }
 #grid td { border: 2px solid white; padding: 9px 0 }
 #grid th { border: none; padding: 5px 0 }
 svg { width: 100%; display: block; fill: #505968 }
-figcaption { margin-top: 10px; color: #505968 }
+#grid .axis, .axis { font-weight: bold; color: #202630; fill: #202630; text-align: center; font-size: 15px }
+#grid .vertical { width: 24px; writing-mode: vertical-rl; transform: rotate(180deg) }
+#grid .ticks { width: 36px }
+#grid th[scope="row"] { text-align: right; padding-right: 6px }
 @media(max-width: 540px) {
   table, #grid { font-size: 11px }
   th, td { padding: 8px 2px }
@@ -55,12 +58,27 @@ figcaption { margin-top: 10px; color: #505968 }
 <main>
   <figure>
     <h2>Upside participation</h2>
-    <table id="grid"></table>
-    <figcaption>Rates across columns, volatility down rows.</figcaption>
+    <table id="grid" aria-label="Participation by rate and volatility">
+      <colgroup><col class="vertical"><col class="ticks"><col span="7"></colgroup>
+      <thead><tr><th colspan="2"></th><th colspan="7" class="axis">Rate</th></tr>
+        <tr id="rates"></tr>
+      </thead>
+      <tbody id="matrix"></tbody>
+    </table>
   </figure>
   <figure>
     <h2>Payoff at maturity</h2>
-    <svg viewBox="0 0 440 270" role="img" aria-label="Final value per 100 invested by S&P 500 return">
+    <svg viewBox="-24 -27 464 320" role="img" aria-label="Final value per 100 invested by S&P 500 return">
+      <g transform="translate(40 -15)">
+        <path d="M0 0h24" stroke="#174c7b" stroke-width="3"/>
+        <text x="30" y="5">Initial terms</text>
+        <path d="M125 0h24" stroke="#ae4d21" stroke-width="2.5"/>
+        <text x="155" y="5">Higher volatility</text>
+        <path d="M280 0h24" stroke="#999" stroke-dasharray="5 4"/>
+        <text x="310" y="5">S&amp;P 500</text>
+      </g>
+      <text class="axis" transform="translate(-10 127) rotate(-90)" text-anchor="middle">Value per $100 invested</text>
+      <text class="axis" x="228" y="286" text-anchor="middle">S&amp;P 500 return</text>
       <path d="M40 22H417 M40 92H417 M40 162H417 M40 232H417" stroke="#ddd"/>
       <text x="5" y="27">140</text><text x="5" y="97">120</text>
       <text x="5" y="167">100</text><text x="12" y="237">80</text>
@@ -70,7 +88,6 @@ figcaption { margin-top: 10px; color: #505968 }
       <path id="base" stroke="#174c7b" stroke-width="3" fill="none"/>
       <path id="shock" stroke="#ae4d21" stroke-width="2.5" fill="none"/>
     </svg>
-    <figcaption><b style="color:#174c7b">Initial terms</b> · <b style="color:#ae4d21">Higher volatility</b> · S&amp;P 500 in grey</figcaption>
   </figure>
 </main>
 <p id="example"></p>
@@ -103,23 +120,26 @@ function update() {
       <td>+${s.participation_points.toFixed(2)} pts</td>
     </tr>`;
 
-  let table = '<tr><th></th>' + grid[0].map((_,i) => `<th>${i}%</th>`).join('') + '</tr>';
+  let table = '';
   grid.forEach((values,i) => {
     const vol = 10 + 5*i;
-    table += `<tr><th>${vol}%</th>`;
+    table += '<tr>';
+    if (i === 0) table += '<th rowspan="7" class="axis vertical">Volatility</th>';
+    table += `<th scope="row">${vol}%</th>`;
     values.forEach((x,j) => {
       const border = j === r && vol === v ? 'outline:2px solid #111' : '';
       table += `<td style="background:rgba(64,134,193,${x/1.6});${border}">${(100*x).toFixed(1)}%</td>`;
     });
     table += '</tr>';
   });
-  byId('grid').innerHTML = table;
+  byId('matrix').innerHTML = table;
 
   // A 40% index gain adds 40 times the participation to the principal.
   byId('base').setAttribute('d', 'M40 162 H165 L415 '+(162-140*s.initial));
   byId('shock').setAttribute('d', 'M165 162 L415 '+(162-140*s.shocked));
   byId('example').textContent = `For a 20% gain in the S&P 500, the payout per $100 falls from $${money(s.payments[0])} to $${money(s.payments[1])}.`;
 }
+byId('rates').innerHTML = '<th colspan="2"></th>' + grid[0].map((_,i) => `<th scope="col">${i}%</th>`).join('');
 for (const r of [1,2,3,4,5]) byId('rate').add(new Option(r+'%',r));
 for (const v of [15,20,25,30,35]) byId('vol').add(new Option(v+'%',v));
 byId('rate').value = 3;
