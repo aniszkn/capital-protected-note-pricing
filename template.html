@@ -6,7 +6,12 @@
 <style>
 body { max-width: 960px; margin: 4% auto; padding: 0 4%; color: #202630; font: 16px/1.45 Georgia, serif }
 header, form, main { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap }
-header { align-items: center; border-bottom: 2px solid; padding-bottom: 14px }
+header { align-items: center }
+small { color: #505968 }
+dl { display: grid; grid-template-columns: auto auto; gap: 5px 18px; margin: 0; font: 14px Calibri, Arial, sans-serif }
+dt { color: #505968 }
+dd { margin: 0; text-align: right }
+@media(max-width: 930px) { header > div { width: 100% } }
 h1, h2 { font-weight: normal; margin: 0 }
 h1 { font-size: clamp(26px, 4vw, 36px) }
 h2 { font-size: 22px; margin-bottom: 12px }
@@ -31,7 +36,12 @@ figcaption { margin-top: 10px; color: #505968 }
 }
 </style>
 <header>
-  <div><h1>Capital-Protected Note Pricing</h1><small>S&amp;P 500 · 5 years · 1.5% dividend yield</small></div>
+  <div><h1>Capital-Protected Note Pricing</h1><small>Created by Anis Zekane</small></div>
+  <dl>
+    <dt>Underlying</dt><dd>S&amp;P 500</dd>
+    <dt>Maturity</dt><dd>5 years</dd>
+    <dt>Dividend yield</dt><dd>1.5%</dd>
+  </dl>
   <form>
     <label>Rate <select id="rate"></select></label>
     <label>Volatility <select id="vol"></select></label>
