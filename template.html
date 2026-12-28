@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capital-Protected Note Pricing</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#102f40;font:15px/1.48 Arial,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1160px;margin:auto;padding:0 24px}header{background:#0b293b;color:white;padding:28px 0}
+.flex{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+small,label{font-size:11px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase}header small{color:#7ee1ce}
+h1{font-size:clamp(24px,3vw,34px);letter-spacing:-1px;margin:6px 0 0}h2{font-size:19px;letter-spacing:-.4px;margin:0 0 5px}
+select,button{display:block;color:white;background:#193e51;border:1px solid #547180;border-radius:6px;font:16px Arial;padding:9px 12px;margin-top:6px;cursor:pointer}
+button{background:none;font-size:13px;border:none;text-decoration:underline}label{color:#c8dce2}
+article,section{background:white;border:1px solid #dfe5e7;padding:23px;border-radius:12px}
+section{margin:20px 0;display:flex;align-items:center;gap:30px;background:#dff4ee;border-color:#c5e9df}
+strong{font-size:45px;white-space:nowrap;letter-spacing:-2px;color:#05695e}
+p{margin:4px 0;color:#46606e}.grid{display:grid;grid-template-columns:1fr 1.16fr;gap:18px;margin-bottom:18px}
+.bar{margin:20px 0}.track{height:12px;border-radius:4px;background:#eff3f5;margin-top:7px;overflow:hidden}.track div{height:100%;border-radius:4px}
+b{font-size:17px}hr{border:none;border-top:1px solid #dfe5e7;margin:18px 0}
+table{width:100%;border-spacing:3px;table-layout:fixed;margin:14px 0;font-size:13px}th{font-size:12px;color:#476070}td{text-align:center;border-radius:4px;height:34px}
+.key{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}.muted,footer{font-size:13px;color:#526b78}footer{margin:20px 0 36px}
+svg{display:block;width:100%;font:13px Arial;fill:#476070}
+@media(max-width:850px){.grid{grid-template-columns:1fr}section{display:block}main,header>div{padding:0 12px}article,section{padding:16px}table{font-size:clamp(9px,2.7vw,13px);border-spacing:2px}th{font-size:10px}}
+@media print{article,section{break-inside:avoid}*{print-color-adjust:exact}button{display:none}}
+</style>
+<header><div class="flex"><div><small>S&amp;P 500 &nbsp; / &nbsp; 5-year maturity &nbsp; / &nbsp; 100% principal protection</small>
+<h1>Capital-Protected Note Pricing</h1></div>
+<div class="flex"><label>Initial rate<select id="rate"></select></label><label>Initial volatility<select id="vol"></select></label>
+<button id="reset">Reset</button></div></div></header>
+<main>
+<section aria-live="polite"><strong id="bp"></strong><div><h2>How much must rates rise to offset five extra points of volatility?</h2><p id="answer"></p></div></section>
+<div class="grid">
+<article><h2>Participation across three new issues</h2><p>Share of positive index returns paid at maturity.</p>
+<div id="bars"></div><hr><p id="why"></p></article>
+<article><h2>Participation by market environment</h2><p>Rates across columns, implied volatility down rows.</p>
+<table id="matrix" aria-label="Participation by volatility and rate"></table>
+<div class="muted"><span class="key" style="border:2px solid #ef9927"></span>Starting terms &nbsp; <span class="key" style="border:2px solid #af4873"></span>After volatility shock &nbsp; · &nbsp; Darker means higher</div>
+</article></div>
+<div class="grid">
+<article><h2>What would the investor receive?</h2><p>Value at maturity for each 100 invested.</p>
+<svg viewBox="0 0 420 224" id="chart" role="img" aria-label="Payoff against index return from minus 40 to plus 40 percent"></svg>
+<div class="muted"><span class="key" style="background:#193e58"></span>Original note &nbsp; <span class="key" style="background:#af4873"></span>After shock &nbsp; · &nbsp; Dashed line shows index</div>
+<p id="investor"></p></article>
+<article><h2>What drives the result?</h2><p id="mechanism"></p><hr>
+<h2>What would 80% participation require?</h2><p id="target"></p><hr>
+<p>These are terms at issuance. A change in the market does not reset participation on an existing note.</p></article>
+</div>
+<footer><b>Model assumptions</b><p>Illustrative inputs. A zero-coupon bond and European calls on the S&amp;P 500 price index, rebased to 100 with a strike of 100. Black–Scholes pricing uses a continuous dividend yield of 1.5% and one flat, continuously compounded annual rate. Dividends are excluded from index returns, so participation can exceed 100%. Rates are searched from 0% to 10% in one-basis-point increments.</p>
+<p>No fees, credit spreads or default in the model. Principal protection depends on issuer solvency and applies only at maturity. Selling early can result in a loss.</p></footer>
+</main>
+<script>
+const markets=MARKET_DATA, grid=GRID_DATA;
+const el=id=>document.getElementById(id);
+const pct=x=>(100*x).toFixed(2)+'%', money=x=>x.toFixed(2);
+const colors=['#193e58','#af4873','#087f73'];
+function choices(id,values){
+ for(const n of values) el(id).add(new Option(n+'%',n));
+ el(id).onchange=render;
+}
+function render(){
+ const r=+el('rate').value,v=+el('vol').value;
+ const s=markets[r+'-'+v];
+ el('bp').textContent='+'+s.bp+' bp';
+ el('answer').textContent='When volatility rises from '+v+'% to '+(v+5)+'%, the first rate that recovers the original '+pct(s.initial)+' participation is '+pct(s.restored_rate)+', up from '+r+'%.';
+ const values=[s.initial,s.shocked,s.restored];
+ const labels=['Initial terms · '+r+'% rate','Higher volatility · '+r+'% rate','Restored terms · '+pct(s.restored_rate)+' rate'];
+ el('bars').innerHTML=values.map((x,i)=>'<div class="bar"><div class="flex">'+labels[i]+'<b>'+pct(x)+'</b></div><div class="track"><div style="width:'+100*x/Math.max(1,...values)+'%;background:'+colors[i]+'"></div></div></div>').join('');
+ el('why').textContent='At unchanged rates, participation falls by '+((s.initial-s.shocked)*100).toFixed(2)+' percentage points. Each call now costs '+money(s.higher_call)+' instead of '+money(s.call)+', while the option budget stays at '+money(s.budget)+'.';
+ let table='<tr><th>Vol / R</th>'+grid[0].map((x,j)=>'<th>'+j+'%</th>').join('')+'</tr>';
+ grid.forEach((row,i)=>{
+ const vol=10+5*i;
+ table+='<tr><th>'+vol+'%</th>';
+ row.forEach((x,j)=>{
+ const mark=j===r && vol===v?'#ef9927':j===r && vol===v+5?'#af4873':'transparent';
+ table+='<td style="background:hsl(184,52%,'+(96-55*x)+'%);color:'+(x>.78?'white':'#102f40')+';box-shadow:inset 0 0 0 3px '+mark+'">'+(100*x).toFixed(1)+'%</td>';
+ });
+ table+='</tr>';
+ });
+ el('matrix').innerHTML=table;
+ el('mechanism').textContent='Higher rates lower the cost of repaying 100, freeing up '+money(s.new_budget)+' for options instead of '+money(s.budget)+'. Calls also get more expensive at the higher rate ('+money(s.new_call)+' each). At '+pct(s.restored_rate)+', the extra budget just covers both effects.';
+ el('target').textContent='At '+(v+5)+'% volatility, the first rate offering at least 80% participation is '+pct(s.target_rate)+'.';
+ el('investor').textContent='If the index gains 20%, the original note pays '+money(s.payments[0])+' versus '+money(s.payments[1])+' after the shock. Both repay 100 if the index falls.';
+ draw(s);
+}
+function draw(s){
+ const y=n=>194-(n-60)*1.75;
+ let svg='';
+ for(const n of [60,80,100,120,140,160]) svg+='<path stroke="#dee6ea" d="M40 '+y(n)+'H400"/><text x="4" y="'+(y(n)+4)+'">'+n+'</text>';
+ [-40,-20,0,20,40].forEach((n,i)=>svg+='<text x="'+(40+i*90)+'" y="215" text-anchor="middle">'+n+'%</text>');
+ svg+='<path stroke="#768b98" stroke-width="2" stroke-dasharray="5 4" d="M40 194 L400 54"/>';
+ [s.initial,s.shocked].forEach((x,i)=>svg+='<path fill="none" stroke="'+colors[i]+'" stroke-width="3" d="M40 124 H220 L400 '+y(100+40*x)+'"/>');
+ el('chart').innerHTML=svg;
+}
+function reset(){el('rate').value=3;el('vol').value=20;render()}
+choices('rate',[1,2,3,4,5]);choices('vol',[15,20,25,30,35]);el('reset').onclick=reset;reset();
+</script></html>
