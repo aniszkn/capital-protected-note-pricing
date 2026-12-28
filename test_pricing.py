@@ -11,6 +11,9 @@ assert all(row[0] == 0 for row in heatmap())
 for rate in range(1, 6):
     for vol in range(15, 36, 5):
         s = scenario(rate / 100, vol / 100)
+        assert isclose(s["budget"] * (1 + s["budget_change"]), s["new_budget"])
+        assert isclose(s["higher_call"] * (1 + s["call_change"]), s["new_call"])
+        assert isclose(s["shocked"] + s["participation_points"] / 100, s["restored"])
         p = s["initial"]
         assert isclose(bond_price(s["rate"]) + p * s["call"], 100)
         assert payout(-0.4, p) == 100

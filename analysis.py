@@ -10,17 +10,26 @@ def scenario(rate, vol):
     restored_rate = required_rate(initial, higher_vol)
     restored = participation(restored_rate, higher_vol)
 
+    # Compare Break-even with Higher volatility, holding volatility fixed.
+    budget = 100 - bond_price(rate)
+    new_budget = 100 - bond_price(restored_rate)
+    higher_call = call_price(rate, higher_vol)
+    new_call = call_price(restored_rate, higher_vol)
+
     return {
         "rate": rate, "vol": vol, "higher_vol": higher_vol,
         "initial": initial, "shocked": shocked, "restored": restored,
         "restored_rate": restored_rate,
         "bp": round((restored_rate - rate) * 10000),
         "target_rate": required_rate(0.80, higher_vol),
-        "budget": 100 - bond_price(rate),
+        "budget": budget,
         "call": call_price(rate, vol),
-        "higher_call": call_price(rate, higher_vol),
-        "new_budget": 100 - bond_price(restored_rate),
-        "new_call": call_price(restored_rate, higher_vol),
+        "higher_call": higher_call,
+        "new_budget": new_budget,
+        "new_call": new_call,
+        "budget_change": new_budget / budget - 1,
+        "call_change": new_call / higher_call - 1,
+        "participation_points": (restored - shocked) * 100,
         "payments": [payout(0.20, share) for share in [initial, shocked, restored]]
     }
 

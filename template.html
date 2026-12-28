@@ -95,7 +95,13 @@ function update() {
   byId('results').innerHTML =
     row('Initial', s.rate, v, s.budget, s.call, s.initial) +
     row('Higher volatility', s.rate, v+5, s.budget, s.higher_call, s.shocked) +
-    row('Break-even', s.restored_rate, v+5, s.new_budget, s.new_call, s.restored);
+    row('Break-even', s.restored_rate, v+5, s.new_budget, s.new_call, s.restored) +
+    `<tr title="Break-even vs. Higher volatility">
+      <th>Variation</th><td>+${s.bp} bp</td><td>0 pts</td>
+      <td>+${(100*s.budget_change).toFixed(1)}%</td>
+      <td>+${(100*s.call_change).toFixed(1)}%</td>
+      <td>+${s.participation_points.toFixed(2)} pts</td>
+    </tr>`;
 
   let table = '<tr><th></th>' + grid[0].map((_,i) => `<th>${i}%</th>`).join('') + '</tr>';
   grid.forEach((values,i) => {
