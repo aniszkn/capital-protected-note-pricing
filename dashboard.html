@@ -1,94 +1,114 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Capital-Protected Note Pricing</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#102f40;font:15px/1.48 Arial,sans-serif;font-variant-numeric:tabular-nums}
-main,header>div{max-width:1160px;margin:auto;padding:0 24px}header{background:#0b293b;color:white;padding:28px 0}
-.flex{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-small,label{font-size:11px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase}header small{color:#7ee1ce}
-h1{font-size:clamp(24px,3vw,34px);letter-spacing:-1px;margin:6px 0 0}h2{font-size:19px;letter-spacing:-.4px;margin:0 0 5px}
-select,button{display:block;color:white;background:#193e51;border:1px solid #547180;border-radius:6px;font:16px Arial;padding:9px 12px;margin-top:6px;cursor:pointer}
-button{background:none;font-size:13px;border:none;text-decoration:underline}label{color:#c8dce2}
-article,section{background:white;border:1px solid #dfe5e7;padding:23px;border-radius:12px}
-section{margin:20px 0;display:flex;align-items:center;gap:30px;background:#dff4ee;border-color:#c5e9df}
-strong{font-size:45px;white-space:nowrap;letter-spacing:-2px;color:#05695e}
-p{margin:4px 0;color:#46606e}.grid{display:grid;grid-template-columns:1fr 1.16fr;gap:18px;margin-bottom:18px}
-.bar{margin:20px 0}.track{height:12px;border-radius:4px;background:#eff3f5;margin-top:7px;overflow:hidden}.track div{height:100%;border-radius:4px}
-b{font-size:17px}hr{border:none;border-top:1px solid #dfe5e7;margin:18px 0}
-table{width:100%;border-spacing:3px;table-layout:fixed;margin:14px 0;font-size:13px}th{font-size:12px;color:#476070}td{text-align:center;border-radius:4px;height:34px}
-.key{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}.muted,footer{font-size:13px;color:#526b78}footer{margin:20px 0 36px}
-svg{display:block;width:100%;font:13px Arial;fill:#476070}
-@media(max-width:850px){.grid{grid-template-columns:1fr}section{display:block}main,header>div{padding:0 12px}article,section{padding:16px}table{font-size:clamp(9px,2.7vw,13px);border-spacing:2px}th{font-size:10px}}
-@media print{article,section{break-inside:avoid}*{print-color-adjust:exact}button{display:none}}
+body { max-width: 960px; margin: 4% auto; padding: 0 4%; color: #202630; font: 16px/1.45 Georgia, serif }
+header, form, main { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap }
+header { align-items: center; border-bottom: 2px solid; padding-bottom: 14px }
+h1, h2 { font-weight: normal; margin: 0 }
+h1 { font-size: clamp(26px, 4vw, 36px) }
+h2 { font-size: 22px; margin-bottom: 12px }
+form, small, table, svg, figcaption { font: 14px Calibri, Arial, sans-serif }
+select { font: inherit; margin-left: 4px; background: white; padding: 4px; border: 1px solid #bbb }
+p { font-size: 19px; margin: 24px 0 }
+table { width: 100%; border-collapse: collapse; text-align: right }
+th, td { padding: 9px 5px; border-bottom: 1px solid #ddd }
+th { font-weight: normal; color: #505968 }
+th:first-child { text-align: left }
+main { margin-top: 32px }
+figure { margin: 0; flex: 1 1 350px; min-width: 0 }
+#grid { table-layout: fixed; text-align: center; font-size: 13px }
+#grid td { border: 2px solid white; padding: 9px 0 }
+#grid th { border: none; padding: 5px 0 }
+svg { width: 100%; display: block; fill: #505968 }
+figcaption { margin-top: 10px; color: #505968 }
+@media(max-width: 540px) {
+  table, #grid { font-size: 11px }
+  th, td { padding: 8px 2px }
+  header { gap: 14px }
+}
 </style>
-<header><div class="flex"><div><small>S&amp;P 500 &nbsp; / &nbsp; 5-year maturity &nbsp; / &nbsp; 100% principal protection</small>
-<h1>Capital-Protected Note Pricing</h1></div>
-<div class="flex"><label>Initial rate<select id="rate"></select></label><label>Initial volatility<select id="vol"></select></label>
-<button id="reset">Reset</button></div></div></header>
+<header>
+  <div><h1>Capital-Protected Note Pricing</h1><small>S&amp;P 500 · 5 years · 1.5% dividend yield</small></div>
+  <form>
+    <label>Rate <select id="rate"></select></label>
+    <label>Volatility <select id="vol"></select></label>
+  </form>
+</header>
+<p id="summary" aria-live="polite"></p>
+<table>
+  <thead><tr><th>At issue</th><th>Rate</th><th>Volatility</th><th>Option budget</th><th>Call price</th><th>Participation</th></tr></thead>
+  <tbody id="results"></tbody>
+</table>
 <main>
-<section aria-live="polite"><strong id="bp"></strong><div><h2>How much must rates rise to offset five extra points of volatility?</h2><p id="answer"></p></div></section>
-<div class="grid">
-<article><h2>Participation across three new issues</h2><p>Share of positive index returns paid at maturity.</p>
-<div id="bars"></div><hr><p id="why"></p></article>
-<article><h2>Participation by market environment</h2><p>Rates across columns, implied volatility down rows.</p>
-<table id="matrix" aria-label="Participation by volatility and rate"></table>
-<div class="muted"><span class="key" style="border:2px solid #ef9927"></span>Starting terms &nbsp; <span class="key" style="border:2px solid #af4873"></span>After volatility shock &nbsp; · &nbsp; Darker means higher</div>
-</article></div>
-<div class="grid">
-<article><h2>What would the investor receive?</h2><p>Value at maturity for each 100 invested.</p>
-<svg viewBox="0 0 420 224" id="chart" role="img" aria-label="Payoff against index return from minus 40 to plus 40 percent"></svg>
-<div class="muted"><span class="key" style="background:#193e58"></span>Original note &nbsp; <span class="key" style="background:#af4873"></span>After shock &nbsp; · &nbsp; Dashed line shows index</div>
-<p id="investor"></p></article>
-<article><h2>What drives the result?</h2><p id="mechanism"></p><hr>
-<h2>What would 80% participation require?</h2><p id="target"></p><hr>
-<p>These are terms at issuance. A change in the market does not reset participation on an existing note.</p></article>
-</div>
-<footer><b>Model assumptions</b><p>Illustrative inputs. A zero-coupon bond and European calls on the S&amp;P 500 price index, rebased to 100 with a strike of 100. Black–Scholes pricing uses a continuous dividend yield of 1.5% and one flat, continuously compounded annual rate. Dividends are excluded from index returns, so participation can exceed 100%. Rates are searched from 0% to 10% in one-basis-point increments.</p>
-<p>No fees, credit spreads or default in the model. Principal protection depends on issuer solvency and applies only at maturity. Selling early can result in a loss.</p></footer>
+  <figure>
+    <h2>Upside participation</h2>
+    <table id="grid"></table>
+    <figcaption>Rates across columns, volatility down rows.</figcaption>
+  </figure>
+  <figure>
+    <h2>Payoff at maturity</h2>
+    <svg viewBox="0 0 440 270" role="img" aria-label="Final value per 100 invested by S&P 500 return">
+      <path d="M40 22H417 M40 92H417 M40 162H417 M40 232H417" stroke="#ddd"/>
+      <text x="5" y="27">140</text><text x="5" y="97">120</text>
+      <text x="5" y="167">100</text><text x="12" y="237">80</text>
+      <text x="40" y="259">−20%</text><text x="157" y="259">0%</text>
+      <text x="273" y="259">20%</text><text x="398" y="259">40%</text>
+      <path d="M40 232 L415 22" stroke="#999" stroke-dasharray="5 4"/>
+      <path id="base" stroke="#174c7b" stroke-width="3" fill="none"/>
+      <path id="shock" stroke="#ae4d21" stroke-width="2.5" fill="none"/>
+    </svg>
+    <figcaption><b style="color:#174c7b">Initial terms</b> · <b style="color:#ae4d21">Higher volatility</b> · S&amp;P 500 in grey</figcaption>
+  </figure>
 </main>
+<p id="example"></p>
 <script>
-const markets={"1-15": {"rate": 0.01, "vol": 0.15, "higher_vol": 0.2, "initial": 0.4288412520127071, "shocked": 0.315173405505202, "restored": 0.4308680692273411, "restored_rate": 0.0146, "bp": 46, "target_rate": 0.0362, "budget": 4.877057549928594, "call": 11.372640871275323, "higher_call": 15.474203929455896, "new_budget": 7.0399169974207325, "new_call": 16.33891555260788, "payments": [108.57682504025415, 106.30346811010405, 108.61736138454683]}, "1-20": {"rate": 0.01, "vol": 0.2, "higher_vol": 0.25, "initial": 0.315173405505202, "shocked": 0.24974424133529974, "restored": 0.315719334630193, "restored_rate": 0.0131, "bp": 31, "target_rate": 0.0482, "budget": 4.877057549928594, "call": 15.474203929455896, "higher_call": 19.528208233561593, "new_budget": 6.3400953240372075, "new_call": 20.0814287521018, "payments": [106.30346811010405, 104.994884826706, 106.31438669260388]}, "1-25": {"rate": 0.01, "vol": 0.25, "higher_vol": 0.3, "initial": 0.24974424133529974, "shocked": 0.20734870795458893, "restored": 0.2512493177409331, "restored_rate": 0.0124, "bp": 24, "target_rate": 0.0602, "budget": 4.877057549928594, "call": 19.528208233561593, "higher_call": 23.521041428416858, "new_budget": 6.011711320891109, "new_call": 23.927274210908998, "payments": [104.994884826706, 104.14697415909177, 105.02498635481868]}, "1-30": {"rate": 0.01, "vol": 0.3, "higher_vol": 0.35, "initial": 0.20734870795458893, "shocked": 0.1777310635051302, "restored": 0.2081985463286029, "restored_rate": 0.0119, "bp": 19, "target_rate": 0.072, "budget": 4.877057549928594, "call": 23.521041428416858, "higher_call": 27.44065923955841, "new_budget": 5.776446640876998, "new_call": 27.744894201902568, "payments": [104.14697415909177, 103.5546212701026, 104.16397092657206]}, "1-35": {"rate": 0.01, "vol": 0.35, "higher_vol": 0.39999999999999997, "initial": 0.1777310635051302, "shocked": 0.15593580736113766, "restored": 0.17878808021195203, "restored_rate": 0.0116, "bp": 16, "target_rate": 0.0836, "budget": 4.877057549928594, "call": 27.44065923955841, "higher_call": 31.27605924810862, "new_budget": 5.635005256320142, "new_call": 31.51779050169274, "payments": [103.5546212701026, 103.11871614722274, 103.57576160423905]}, "2-15": {"rate": 0.02, "vol": 0.15, "higher_vol": 0.2, "initial": 0.7110995213697011, "shocked": 0.5474540842730219, "restored": 0.7124257409842937, "restored_rate": 0.0296, "bp": 96, "target_rate": 0.0362, "budget": 9.516258196404053, "call": 13.382456196952695, "higher_call": 17.382751302405445, "new_budget": 13.756888505795459, "new_call": 19.30992623426102, "payments": [114.22199042739403, 110.94908168546044, 114.24851481968588]}, "2-20": {"rate": 0.02, "vol": 0.2, "higher_vol": 0.25, "initial": 0.5474540842730219, "shocked": 0.44600501466989984, "restored": 0.54889746366193, "restored_rate": 0.0264, "bp": 64, "target_rate": 0.0482, "budget": 9.516258196404053, "call": 17.382751302405445, "higher_call": 21.336661883605252, "new_budget": 12.365900492062678, "new_call": 22.528616564493596, "payments": [110.94908168546044, 108.92010029339801, 110.97794927323861]}, "2-25": {"rate": 0.02, "vol": 0.25, "higher_vol": 0.3, "initial": 0.44600501466989984, "shocked": 0.3771666406171962, "restored": 0.4473872050457271, "restored_rate": 0.0248, "bp": 48, "target_rate": 0.0602, "budget": 9.516258196404053, "call": 21.336661883605252, "higher_call": 25.230911675623354, "new_budget": 11.662015911724907, "new_call": 26.066941075198926, "payments": [108.92010029339801, 107.54333281234392, 108.94774410091455]}, "2-30": {"rate": 0.02, "vol": 0.3, "higher_vol": 0.35, "initial": 0.3771666406171962, "shocked": 0.32753971376830743, "restored": 0.3780828829570153, "restored_rate": 0.0238, "bp": 38, "target_rate": 0.072, "budget": 9.516258196404053, "call": 25.230911675623354, "higher_call": 29.0537537781925, "new_budget": 11.219219923804985, "new_call": 29.673969464204788, "payments": [107.54333281234392, 106.55079427536616, 107.5616576591403]}, "2-35": {"rate": 0.02, "vol": 0.35, "higher_vol": 0.39999999999999997, "initial": 0.32753971376830743, "shocked": 0.29017885777532776, "restored": 0.327875284295562, "restored_rate": 0.0231, "bp": 31, "target_rate": 0.0836, "budget": 9.516258196404053, "call": 29.0537537781925, "higher_call": 32.794457423125074, "new_budget": 10.907942776292188, "new_call": 33.268572834722306, "payments": [106.55079427536616, 105.80357715550655, 106.55750568591125]}, "3-15": {"rate": 0.03, "vol": 0.15, "higher_vol": 0.2, "initial": 0.8954770953261729, "shocked": 0.7182930376566619, "restored": 0.8954861897320378, "restored_rate": 0.0453, "bp": 153, "target_rate": 0.0362, "budget": 13.92920235749422, "call": 15.555062692497543, "higher_call": 19.392088781671113, "new_budget": 20.26806576870129, "new_call": 22.633588324534898, "payments": [117.90954190652346, 114.36586075313325, 117.90972379464075]}, "3-20": {"rate": 0.03, "vol": 0.2, "higher_vol": 0.25, "initial": 0.7182930376566619, "shocked": 0.6001382227774985, "restored": 0.718897225037318, "restored_rate": 0.0398, "bp": 98, "target_rate": 0.0482, "budget": 13.92920235749422, "call": 19.392088781671113, "higher_call": 23.20999034693792, "new_budget": 18.04501066670744, "new_call": 25.100960246119634, "payments": [114.36586075313325, 112.00276445554998, 114.37794450074637]}, "3-25": {"rate": 0.03, "vol": 0.25, "higher_vol": 0.3, "initial": 0.6001382227774985, "shocked": 0.5162244274345669, "restored": 0.6004397585751271, "restored_rate": 0.0372, "bp": 72, "target_rate": 0.0602, "budget": 13.92920235749422, "call": 23.20999034693792, "higher_call": 26.982842378685753, "new_budget": 16.972640501806737, "new_call": 28.267016398253908, "payments": [112.00276445554998, 110.32448854869135, 112.00879517150256]}, "3-30": {"rate": 0.03, "vol": 0.3, "higher_vol": 0.35, "initial": 0.5162244274345669, "shocked": 0.4538148922352897, "restored": 0.5166980489724092, "restored_rate": 0.0357, "bp": 57, "target_rate": 0.072, "budget": 13.92920235749422, "call": 26.982842378685753, "higher_call": 30.693577041699058, "new_budget": 16.347594312260753, "new_call": 31.638583394638843, "payments": [110.32448854869135, 109.07629784470578, 110.3339609794482]}, "3-35": {"rate": 0.03, "vol": 0.35, "higher_vol": 0.39999999999999997, "initial": 0.4538148922352897, "shocked": 0.4057572078470534, "restored": 0.4543835153204104, "restored_rate": 0.0347, "bp": 47, "target_rate": 0.0836, "budget": 13.92920235749422, "call": 30.693577041699058, "higher_call": 34.32890922973994, "new_budget": 15.928284883811884, "new_call": 35.05471555802369, "payments": [109.07629784470578, 108.11514415694106, 109.0876703064082]}, "4-15": {"rate": 0.04, "vol": 0.15, "higher_vol": 0.2, "initial": 1.0143483936206765, "shocked": 0.8434984280125725, "restored": 1.014652554069024, "restored_rate": 0.0626, "bp": 226, "target_rate": 0.0362, "budget": 18.12692469220181, "call": 17.87051155816245, "higher_call": 21.49017009422527, "new_budget": 26.875008743111792, "new_call": 26.48690789308707, "payments": [120.28696787241353, 116.86996856025145, 120.29305108138048]}, "4-20": {"rate": 0.04, "vol": 0.2, "higher_vol": 0.25, "initial": 0.8434984280125725, "shocked": 0.7210373840266464, "restored": 0.8436674372823663, "restored_rate": 0.0535, "bp": 135, "target_rate": 0.0482, "budget": 18.12692469220181, "call": 21.49017009422527, "higher_call": 25.14006221282407, "new_budget": 23.470966937717435, "new_call": 27.820164558350683, "payments": [116.86996856025145, 114.42074768053291, 116.87334874564732]}, "4-25": {"rate": 0.04, "vol": 0.25, "higher_vol": 0.3, "initial": 0.7210373840266464, "shocked": 0.6300413583602581, "restored": 0.7214419559163439, "restored_rate": 0.0498, "bp": 98, "target_rate": 0.0602, "budget": 18.12692469220181, "call": 25.14006221282407, "higher_call": 28.77100757223119, "new_budget": 22.042002661529963, "new_call": 30.55270417913688, "payments": [114.42074768053291, 112.60082716720517, 114.42883911832689]}, "4-30": {"rate": 0.04, "vol": 0.3, "higher_vol": 0.35, "initial": 0.6300413583602581, "shocked": 0.5602371777756731, "restored": 0.6306170942654971, "restored_rate": 0.0477, "bp": 77, "target_rate": 0.072, "budget": 18.12692469220181, "call": 28.77100757223119, "higher_call": 32.35580466860785, "new_budget": 21.21913117428589, "new_call": 33.64820168568471, "payments": [112.60082716720517, 111.20474355551346, 112.61234188530995]}, "4-35": {"rate": 0.04, "vol": 0.35, "higher_vol": 0.39999999999999997, "initial": 0.5602371777756731, "shocked": 0.5052641747477422, "restored": 0.5607162782701482, "restored_rate": 0.0463, "bp": 63, "target_rate": 0.0836, "budget": 18.12692469220181, "call": 32.35580466860785, "higher_call": 35.876132918491294, "new_budget": 20.665730449687587, "new_call": 36.85594881147898, "payments": [111.20474355551346, 110.10528349495485, 111.21432556540296]}, "5-15": {"rate": 0.05, "vol": 0.15, "higher_vol": 0.2, "initial": 1.089373187519978, "shocked": 0.9347669295065062, "restored": 1.0893915688822808, "restored_rate": 0.0831, "bp": 331, "target_rate": 0.0362, "budget": 22.119921692859506, "call": 20.305182784254868, "higher_call": 23.66356895460276, "new_budget": 33.99898069065898, "new_call": 31.209146152601534, "payments": [121.78746375039955, 118.69533859013013, 121.78783137764562]}, "5-20": {"rate": 0.05, "vol": 0.2, "higher_vol": 0.25, "initial": 0.9347669295065062, "shocked": 0.8156865663351472, "restored": 0.935109196872753, "restored_rate": 0.0677, "bp": 177, "target_rate": 0.0482, "budget": 22.119921692859506, "call": 23.66356895460276, "higher_call": 27.118163527252364, "new_budget": 28.71612206111122, "new_call": 30.708843584412776, "payments": [118.69533859013013, 116.31373132670295, 118.70218393745506]}, "5-25": {"rate": 0.05, "vol": 0.25, "higher_vol": 0.3, "initial": 0.8156865663351472, "shocked": 0.7231255064126578, "restored": 0.8158799419636317, "restored_rate": 0.0625, "bp": 125, "target_rate": 0.0602, "budget": 22.119921692859506, "call": 27.118163527252364, "higher_call": 30.589325776370252, "new_budget": 26.838437105335828, "new_call": 32.895081402224456, "payments": [116.31373132670295, 114.46251012825314, 116.31759883927263]}, "5-30": {"rate": 0.05, "vol": 0.3, "higher_vol": 0.35, "initial": 0.7231255064126578, "shocked": 0.6498977099995034, "restored": 0.7233155550286565, "restored_rate": 0.0597, "bp": 97, "target_rate": 0.072, "budget": 22.119921692859506, "call": 30.589325776370252, "higher_call": 34.036004978193276, "new_budget": 25.80697181498948, "new_call": 35.67871814116738, "payments": [114.46251012825314, 112.99795419999006, 114.46631110057312]}, "5-35": {"rate": 0.05, "vol": 0.35, "higher_vol": 0.39999999999999997, "initial": 0.6498977099995034, "shocked": 0.5909233482966445, "restored": 0.6500677209363617, "restored_rate": 0.0579, "bp": 79, "target_rate": 0.0836, "budget": 22.119921692859506, "call": 34.036004978193276, "higher_call": 37.43281045946296, "new_budget": 25.13622070891087, "new_call": 38.66708021235772, "payments": [112.99795419999006, 111.8184669659329, 113.00135441872723]}}, grid=[[0.0, 0.6735268109503584, 1.0174662458105508, 1.1850850837060194, 1.2586936950130159, 1.2829658024491812, 1.2822714051531112], [0.0, 0.4288412520127071, 0.7110995213697011, 0.8954770953261729, 1.0143483936206765, 1.089373187519978, 1.1351202504835962], [0.0, 0.315173405505202, 0.5474540842730219, 0.7182930376566619, 0.8434984280125725, 0.9347669295065062, 1.0007844518727884], [0.0, 0.24974424133529974, 0.44600501466989984, 0.6001382227774985, 0.7210373840266464, 0.8156865663351472, 0.8895842509129215], [0.0, 0.20734870795458893, 0.3771666406171962, 0.5162244274345669, 0.6300413583602581, 0.7231255064126578, 0.799165846768005], [0.0, 0.1777310635051302, 0.32753971376830743, 0.4538148922352897, 0.5602371777756731, 0.6498977099995034, 0.7253962804094906], [0.0, 0.15593580736113766, 0.29017885777532776, 0.4057572078470534, 0.5052641747477422, 0.5909233482966443, 0.6646434474868327]];
-const el=id=>document.getElementById(id);
-const pct=x=>(100*x).toFixed(2)+'%', money=x=>x.toFixed(2);
-const colors=['#193e58','#af4873','#087f73'];
-function choices(id,values){
- for(const n of values) el(id).add(new Option(n+'%',n));
- el(id).onchange=render;
+const markets = {"1-15": {"rate": 0.01, "vol": 0.15, "higher_vol": 0.2, "initial": 0.4288412520127071, "shocked": 0.315173405505202, "restored": 0.4308680692273411, "restored_rate": 0.0146, "bp": 46, "target_rate": 0.0362, "budget": 4.877057549928594, "call": 11.372640871275323, "higher_call": 15.474203929455896, "new_budget": 7.0399169974207325, "new_call": 16.33891555260788, "payments": [108.57682504025415, 106.30346811010405, 108.61736138454683]}, "1-20": {"rate": 0.01, "vol": 0.2, "higher_vol": 0.25, "initial": 0.315173405505202, "shocked": 0.24974424133529974, "restored": 0.315719334630193, "restored_rate": 0.0131, "bp": 31, "target_rate": 0.0482, "budget": 4.877057549928594, "call": 15.474203929455896, "higher_call": 19.528208233561593, "new_budget": 6.3400953240372075, "new_call": 20.0814287521018, "payments": [106.30346811010405, 104.994884826706, 106.31438669260388]}, "1-25": {"rate": 0.01, "vol": 0.25, "higher_vol": 0.3, "initial": 0.24974424133529974, "shocked": 0.20734870795458893, "restored": 0.2512493177409331, "restored_rate": 0.0124, "bp": 24, "target_rate": 0.0602, "budget": 4.877057549928594, "call": 19.528208233561593, "higher_call": 23.521041428416858, "new_budget": 6.011711320891109, "new_call": 23.927274210908998, "payments": [104.994884826706, 104.14697415909177, 105.02498635481868]}, "1-30": {"rate": 0.01, "vol": 0.3, "higher_vol": 0.35, "initial": 0.20734870795458893, "shocked": 0.1777310635051302, "restored": 0.2081985463286029, "restored_rate": 0.0119, "bp": 19, "target_rate": 0.072, "budget": 4.877057549928594, "call": 23.521041428416858, "higher_call": 27.44065923955841, "new_budget": 5.776446640876998, "new_call": 27.744894201902568, "payments": [104.14697415909177, 103.5546212701026, 104.16397092657206]}, "1-35": {"rate": 0.01, "vol": 0.35, "higher_vol": 0.39999999999999997, "initial": 0.1777310635051302, "shocked": 0.15593580736113766, "restored": 0.17878808021195203, "restored_rate": 0.0116, "bp": 16, "target_rate": 0.0836, "budget": 4.877057549928594, "call": 27.44065923955841, "higher_call": 31.27605924810862, "new_budget": 5.635005256320142, "new_call": 31.51779050169274, "payments": [103.5546212701026, 103.11871614722274, 103.57576160423905]}, "2-15": {"rate": 0.02, "vol": 0.15, "higher_vol": 0.2, "initial": 0.7110995213697011, "shocked": 0.5474540842730219, "restored": 0.7124257409842937, "restored_rate": 0.0296, "bp": 96, "target_rate": 0.0362, "budget": 9.516258196404053, "call": 13.382456196952695, "higher_call": 17.382751302405445, "new_budget": 13.756888505795459, "new_call": 19.30992623426102, "payments": [114.22199042739403, 110.94908168546044, 114.24851481968588]}, "2-20": {"rate": 0.02, "vol": 0.2, "higher_vol": 0.25, "initial": 0.5474540842730219, "shocked": 0.44600501466989984, "restored": 0.54889746366193, "restored_rate": 0.0264, "bp": 64, "target_rate": 0.0482, "budget": 9.516258196404053, "call": 17.382751302405445, "higher_call": 21.336661883605252, "new_budget": 12.365900492062678, "new_call": 22.528616564493596, "payments": [110.94908168546044, 108.92010029339801, 110.97794927323861]}, "2-25": {"rate": 0.02, "vol": 0.25, "higher_vol": 0.3, "initial": 0.44600501466989984, "shocked": 0.3771666406171962, "restored": 0.4473872050457271, "restored_rate": 0.0248, "bp": 48, "target_rate": 0.0602, "budget": 9.516258196404053, "call": 21.336661883605252, "higher_call": 25.230911675623354, "new_budget": 11.662015911724907, "new_call": 26.066941075198926, "payments": [108.92010029339801, 107.54333281234392, 108.94774410091455]}, "2-30": {"rate": 0.02, "vol": 0.3, "higher_vol": 0.35, "initial": 0.3771666406171962, "shocked": 0.32753971376830743, "restored": 0.3780828829570153, "restored_rate": 0.0238, "bp": 38, "target_rate": 0.072, "budget": 9.516258196404053, "call": 25.230911675623354, "higher_call": 29.0537537781925, "new_budget": 11.219219923804985, "new_call": 29.673969464204788, "payments": [107.54333281234392, 106.55079427536616, 107.5616576591403]}, "2-35": {"rate": 0.02, "vol": 0.35, "higher_vol": 0.39999999999999997, "initial": 0.32753971376830743, "shocked": 0.29017885777532776, "restored": 0.327875284295562, "restored_rate": 0.0231, "bp": 31, "target_rate": 0.0836, "budget": 9.516258196404053, "call": 29.0537537781925, "higher_call": 32.794457423125074, "new_budget": 10.907942776292188, "new_call": 33.268572834722306, "payments": [106.55079427536616, 105.80357715550655, 106.55750568591125]}, "3-15": {"rate": 0.03, "vol": 0.15, "higher_vol": 0.2, "initial": 0.8954770953261729, "shocked": 0.7182930376566619, "restored": 0.8954861897320378, "restored_rate": 0.0453, "bp": 153, "target_rate": 0.0362, "budget": 13.92920235749422, "call": 15.555062692497543, "higher_call": 19.392088781671113, "new_budget": 20.26806576870129, "new_call": 22.633588324534898, "payments": [117.90954190652346, 114.36586075313325, 117.90972379464075]}, "3-20": {"rate": 0.03, "vol": 0.2, "higher_vol": 0.25, "initial": 0.7182930376566619, "shocked": 0.6001382227774985, "restored": 0.718897225037318, "restored_rate": 0.0398, "bp": 98, "target_rate": 0.0482, "budget": 13.92920235749422, "call": 19.392088781671113, "higher_call": 23.20999034693792, "new_budget": 18.04501066670744, "new_call": 25.100960246119634, "payments": [114.36586075313325, 112.00276445554998, 114.37794450074637]}, "3-25": {"rate": 0.03, "vol": 0.25, "higher_vol": 0.3, "initial": 0.6001382227774985, "shocked": 0.5162244274345669, "restored": 0.6004397585751271, "restored_rate": 0.0372, "bp": 72, "target_rate": 0.0602, "budget": 13.92920235749422, "call": 23.20999034693792, "higher_call": 26.982842378685753, "new_budget": 16.972640501806737, "new_call": 28.267016398253908, "payments": [112.00276445554998, 110.32448854869135, 112.00879517150256]}, "3-30": {"rate": 0.03, "vol": 0.3, "higher_vol": 0.35, "initial": 0.5162244274345669, "shocked": 0.4538148922352897, "restored": 0.5166980489724092, "restored_rate": 0.0357, "bp": 57, "target_rate": 0.072, "budget": 13.92920235749422, "call": 26.982842378685753, "higher_call": 30.693577041699058, "new_budget": 16.347594312260753, "new_call": 31.638583394638843, "payments": [110.32448854869135, 109.07629784470578, 110.3339609794482]}, "3-35": {"rate": 0.03, "vol": 0.35, "higher_vol": 0.39999999999999997, "initial": 0.4538148922352897, "shocked": 0.4057572078470534, "restored": 0.4543835153204104, "restored_rate": 0.0347, "bp": 47, "target_rate": 0.0836, "budget": 13.92920235749422, "call": 30.693577041699058, "higher_call": 34.32890922973994, "new_budget": 15.928284883811884, "new_call": 35.05471555802369, "payments": [109.07629784470578, 108.11514415694106, 109.0876703064082]}, "4-15": {"rate": 0.04, "vol": 0.15, "higher_vol": 0.2, "initial": 1.0143483936206765, "shocked": 0.8434984280125725, "restored": 1.014652554069024, "restored_rate": 0.0626, "bp": 226, "target_rate": 0.0362, "budget": 18.12692469220181, "call": 17.87051155816245, "higher_call": 21.49017009422527, "new_budget": 26.875008743111792, "new_call": 26.48690789308707, "payments": [120.28696787241353, 116.86996856025145, 120.29305108138048]}, "4-20": {"rate": 0.04, "vol": 0.2, "higher_vol": 0.25, "initial": 0.8434984280125725, "shocked": 0.7210373840266464, "restored": 0.8436674372823663, "restored_rate": 0.0535, "bp": 135, "target_rate": 0.0482, "budget": 18.12692469220181, "call": 21.49017009422527, "higher_call": 25.14006221282407, "new_budget": 23.470966937717435, "new_call": 27.820164558350683, "payments": [116.86996856025145, 114.42074768053291, 116.87334874564732]}, "4-25": {"rate": 0.04, "vol": 0.25, "higher_vol": 0.3, "initial": 0.7210373840266464, "shocked": 0.6300413583602581, "restored": 0.7214419559163439, "restored_rate": 0.0498, "bp": 98, "target_rate": 0.0602, "budget": 18.12692469220181, "call": 25.14006221282407, "higher_call": 28.77100757223119, "new_budget": 22.042002661529963, "new_call": 30.55270417913688, "payments": [114.42074768053291, 112.60082716720517, 114.42883911832689]}, "4-30": {"rate": 0.04, "vol": 0.3, "higher_vol": 0.35, "initial": 0.6300413583602581, "shocked": 0.5602371777756731, "restored": 0.6306170942654971, "restored_rate": 0.0477, "bp": 77, "target_rate": 0.072, "budget": 18.12692469220181, "call": 28.77100757223119, "higher_call": 32.35580466860785, "new_budget": 21.21913117428589, "new_call": 33.64820168568471, "payments": [112.60082716720517, 111.20474355551346, 112.61234188530995]}, "4-35": {"rate": 0.04, "vol": 0.35, "higher_vol": 0.39999999999999997, "initial": 0.5602371777756731, "shocked": 0.5052641747477422, "restored": 0.5607162782701482, "restored_rate": 0.0463, "bp": 63, "target_rate": 0.0836, "budget": 18.12692469220181, "call": 32.35580466860785, "higher_call": 35.876132918491294, "new_budget": 20.665730449687587, "new_call": 36.85594881147898, "payments": [111.20474355551346, 110.10528349495485, 111.21432556540296]}, "5-15": {"rate": 0.05, "vol": 0.15, "higher_vol": 0.2, "initial": 1.089373187519978, "shocked": 0.9347669295065062, "restored": 1.0893915688822808, "restored_rate": 0.0831, "bp": 331, "target_rate": 0.0362, "budget": 22.119921692859506, "call": 20.305182784254868, "higher_call": 23.66356895460276, "new_budget": 33.99898069065898, "new_call": 31.209146152601534, "payments": [121.78746375039955, 118.69533859013013, 121.78783137764562]}, "5-20": {"rate": 0.05, "vol": 0.2, "higher_vol": 0.25, "initial": 0.9347669295065062, "shocked": 0.8156865663351472, "restored": 0.935109196872753, "restored_rate": 0.0677, "bp": 177, "target_rate": 0.0482, "budget": 22.119921692859506, "call": 23.66356895460276, "higher_call": 27.118163527252364, "new_budget": 28.71612206111122, "new_call": 30.708843584412776, "payments": [118.69533859013013, 116.31373132670295, 118.70218393745506]}, "5-25": {"rate": 0.05, "vol": 0.25, "higher_vol": 0.3, "initial": 0.8156865663351472, "shocked": 0.7231255064126578, "restored": 0.8158799419636317, "restored_rate": 0.0625, "bp": 125, "target_rate": 0.0602, "budget": 22.119921692859506, "call": 27.118163527252364, "higher_call": 30.589325776370252, "new_budget": 26.838437105335828, "new_call": 32.895081402224456, "payments": [116.31373132670295, 114.46251012825314, 116.31759883927263]}, "5-30": {"rate": 0.05, "vol": 0.3, "higher_vol": 0.35, "initial": 0.7231255064126578, "shocked": 0.6498977099995034, "restored": 0.7233155550286565, "restored_rate": 0.0597, "bp": 97, "target_rate": 0.072, "budget": 22.119921692859506, "call": 30.589325776370252, "higher_call": 34.036004978193276, "new_budget": 25.80697181498948, "new_call": 35.67871814116738, "payments": [114.46251012825314, 112.99795419999006, 114.46631110057312]}, "5-35": {"rate": 0.05, "vol": 0.35, "higher_vol": 0.39999999999999997, "initial": 0.6498977099995034, "shocked": 0.5909233482966445, "restored": 0.6500677209363617, "restored_rate": 0.0579, "bp": 79, "target_rate": 0.0836, "budget": 22.119921692859506, "call": 34.036004978193276, "higher_call": 37.43281045946296, "new_budget": 25.13622070891087, "new_call": 38.66708021235772, "payments": [112.99795419999006, 111.8184669659329, 113.00135441872723]}};
+const grid = [[0.0, 0.6735268109503584, 1.0174662458105508, 1.1850850837060194, 1.2586936950130159, 1.2829658024491812, 1.2822714051531112], [0.0, 0.4288412520127071, 0.7110995213697011, 0.8954770953261729, 1.0143483936206765, 1.089373187519978, 1.1351202504835962], [0.0, 0.315173405505202, 0.5474540842730219, 0.7182930376566619, 0.8434984280125725, 0.9347669295065062, 1.0007844518727884], [0.0, 0.24974424133529974, 0.44600501466989984, 0.6001382227774985, 0.7210373840266464, 0.8156865663351472, 0.8895842509129215], [0.0, 0.20734870795458893, 0.3771666406171962, 0.5162244274345669, 0.6300413583602581, 0.7231255064126578, 0.799165846768005], [0.0, 0.1777310635051302, 0.32753971376830743, 0.4538148922352897, 0.5602371777756731, 0.6498977099995034, 0.7253962804094906], [0.0, 0.15593580736113766, 0.29017885777532776, 0.4057572078470534, 0.5052641747477422, 0.5909233482966443, 0.6646434474868327]];
+const byId = id => document.getElementById(id);
+const pct = n => (100*n).toFixed(2) + '%';
+const money = n => n.toFixed(2);
+
+function row(label, rate, vol, budget, call, share) {
+  return `<tr><th>${label}</th><td>${pct(rate)}</td><td>${vol}%</td>
+          <td>${money(budget)}</td><td>${money(call)}</td><td>${pct(share)}</td></tr>`;
 }
-function render(){
- const r=+el('rate').value,v=+el('vol').value;
- const s=markets[r+'-'+v];
- el('bp').textContent='+'+s.bp+' bp';
- el('answer').textContent='When volatility rises from '+v+'% to '+(v+5)+'%, the first rate that recovers the original '+pct(s.initial)+' participation is '+pct(s.restored_rate)+', up from '+r+'%.';
- const values=[s.initial,s.shocked,s.restored];
- const labels=['Initial terms · '+r+'% rate','Higher volatility · '+r+'% rate','Restored terms · '+pct(s.restored_rate)+' rate'];
- el('bars').innerHTML=values.map((x,i)=>'<div class="bar"><div class="flex">'+labels[i]+'<b>'+pct(x)+'</b></div><div class="track"><div style="width:'+100*x/Math.max(1,...values)+'%;background:'+colors[i]+'"></div></div></div>').join('');
- el('why').textContent='At unchanged rates, participation falls by '+((s.initial-s.shocked)*100).toFixed(2)+' percentage points. Each call now costs '+money(s.higher_call)+' instead of '+money(s.call)+', while the option budget stays at '+money(s.budget)+'.';
- let table='<tr><th>Vol / R</th>'+grid[0].map((x,j)=>'<th>'+j+'%</th>').join('')+'</tr>';
- grid.forEach((row,i)=>{
- const vol=10+5*i;
- table+='<tr><th>'+vol+'%</th>';
- row.forEach((x,j)=>{
- const mark=j===r && vol===v?'#ef9927':j===r && vol===v+5?'#af4873':'transparent';
- table+='<td style="background:hsl(184,52%,'+(96-55*x)+'%);color:'+(x>.78?'white':'#102f40')+';box-shadow:inset 0 0 0 3px '+mark+'">'+(100*x).toFixed(1)+'%</td>';
- });
- table+='</tr>';
- });
- el('matrix').innerHTML=table;
- el('mechanism').textContent='Higher rates lower the cost of repaying 100, freeing up '+money(s.new_budget)+' for options instead of '+money(s.budget)+'. Calls also get more expensive at the higher rate ('+money(s.new_call)+' each). At '+pct(s.restored_rate)+', the extra budget just covers both effects.';
- el('target').textContent='At '+(v+5)+'% volatility, the first rate offering at least 80% participation is '+pct(s.target_rate)+'.';
- el('investor').textContent='If the index gains 20%, the original note pays '+money(s.payments[0])+' versus '+money(s.payments[1])+' after the shock. Both repay 100 if the index falls.';
- draw(s);
+
+function update() {
+  const r = Number(byId('rate').value);
+  const v = Number(byId('vol').value);
+  const s = markets[r+'-'+v];
+  byId('summary').innerHTML = `When volatility rises from ${v}% to ${v+5}%, participation falls from ${pct(s.initial)} to ${pct(s.shocked)}.
+    A <b>${s.bp} bp</b> rise in rates restores it.`;
+  byId('results').innerHTML =
+    row('Initial', s.rate, v, s.budget, s.call, s.initial) +
+    row('Higher volatility', s.rate, v+5, s.budget, s.higher_call, s.shocked) +
+    row('Break-even', s.restored_rate, v+5, s.new_budget, s.new_call, s.restored);
+
+  let table = '<tr><th></th>' + grid[0].map((_,i) => `<th>${i}%</th>`).join('') + '</tr>';
+  grid.forEach((values,i) => {
+    const vol = 10 + 5*i;
+    table += `<tr><th>${vol}%</th>`;
+    values.forEach((x,j) => {
+      const border = j === r && vol === v ? 'outline:2px solid #111' : '';
+      table += `<td style="background:rgba(64,134,193,${x/1.6});${border}">${(100*x).toFixed(1)}%</td>`;
+    });
+    table += '</tr>';
+  });
+  byId('grid').innerHTML = table;
+
+  // A 40% index gain adds 40 times the participation to the principal.
+  byId('base').setAttribute('d', 'M40 162 H165 L415 '+(162-140*s.initial));
+  byId('shock').setAttribute('d', 'M165 162 L415 '+(162-140*s.shocked));
+  byId('example').textContent = `For a 20% gain in the S&P 500, the payout per $100 falls from $${money(s.payments[0])} to $${money(s.payments[1])}.`;
 }
-function draw(s){
- const y=n=>194-(n-60)*1.75;
- let svg='';
- for(const n of [60,80,100,120,140,160]) svg+='<path stroke="#dee6ea" d="M40 '+y(n)+'H400"/><text x="4" y="'+(y(n)+4)+'">'+n+'</text>';
- [-40,-20,0,20,40].forEach((n,i)=>svg+='<text x="'+(40+i*90)+'" y="215" text-anchor="middle">'+n+'%</text>');
- svg+='<path stroke="#768b98" stroke-width="2" stroke-dasharray="5 4" d="M40 194 L400 54"/>';
- [s.initial,s.shocked].forEach((x,i)=>svg+='<path fill="none" stroke="'+colors[i]+'" stroke-width="3" d="M40 124 H220 L400 '+y(100+40*x)+'"/>');
- el('chart').innerHTML=svg;
-}
-function reset(){el('rate').value=3;el('vol').value=20;render()}
-choices('rate',[1,2,3,4,5]);choices('vol',[15,20,25,30,35]);el('reset').onclick=reset;reset();
-</script></html>
+for (const r of [1,2,3,4,5]) byId('rate').add(new Option(r+'%',r));
+for (const v of [15,20,25,30,35]) byId('vol').add(new Option(v+'%',v));
+byId('rate').value = 3;
+byId('vol').value = 20;
+document.querySelector('form').onchange = update;
+update();
+</script>
+</html>
