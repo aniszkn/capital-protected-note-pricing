@@ -2,7 +2,7 @@
 
 How much must rates rise to offset a five-point increase in S&P 500 implied volatility?
 
-[Download the dashboard](https://github.com/aniszkn/capital-protected-note-pricing/raw/refs/heads/main/dashboard.html) and open it in a browser. Change the starting rate or volatility to compare new issues.
+[Open the interactive dashboard](https://aniszkn.github.io/capital-protected-note-pricing/). Change the starting rate or volatility to compare new issues.
 
 ![Five-year note pricing](preview.png)
 
